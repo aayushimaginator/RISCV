@@ -6,6 +6,7 @@ import sys
 M32 = 0xFFFFFFFF
 MEM_BYTES = 8192
 TRACE = []
+EA = []
 
 def sext(v, bits):
     v &= (1 << bits) - 1
@@ -67,6 +68,7 @@ def run(words, max_steps):
         f7 = (ins >> 25) & 0x7F
         nxt = (pc + 4) & M32
         wr = None
+        ea = 0
         if op == 0x37:
             wr = ins & 0xFFFFF000
         elif op == 0x17:
@@ -99,13 +101,15 @@ def run(words, max_steps):
             if f3 not in (0, 1, 2, 4, 5):
                 timed_out = False
                 break
-            wr = load((x[a] + sext(ins >> 20, 12)) & M32, f3)
+            ea = (x[a] + sext(ins >> 20, 12)) & M32
+            wr = load(ea, f3)
         elif op == 0x23:
             if f3 not in (0, 1, 2):
                 timed_out = False
                 break
             imm = sext(((ins >> 25) << 5) | ((ins >> 7) & 0x1F), 12)
-            store((x[a] + imm) & M32, x[b], f3)
+            ea = (x[a] + imm) & M32
+            store(ea, x[b], f3)
         elif op == 0x13:
             imm = sext(ins >> 20, 12)
             sh = (ins >> 20) & 31
@@ -159,6 +163,7 @@ def run(words, max_steps):
             TRACE.append("%08x %08x %d %08x" % (pc, ins, rd, wr & M32))
         else:
             TRACE.append("%08x %08x 0 00000000" % (pc, ins))
+        EA.append(ea)
         pc = nxt
         steps += 1
     return x, pc, steps, mem, timed_out
@@ -180,4 +185,6 @@ if __name__ == "__main__":
     dump(sys.argv[2], x, pc, steps, mem)
     if len(sys.argv) > 4:
         open(sys.argv[4], "w").write("\n".join(TRACE) + "\n")
+    if len(sys.argv) > 5:
+        open(sys.argv[5], "w").write("\n".join("%08x" % e for e in EA) + "\n")
     print("ISS: %s after %d instructions, pc=%08x" % ("TIMEOUT" if to else "halted", steps, pc))
