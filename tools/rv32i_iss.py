@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Independent RV32I reference simulator, written from the ISA spec.
 usage: rv32i_iss.py prog.hex out.dump [max_steps]"""
-import sys
+import sys, os
 
 M32 = 0xFFFFFFFF
-MEM_BYTES = 8192
+MEM_BYTES = int(os.environ.get("RAM_BYTES", "8192"))
+MMIO = "MMIO" in os.environ
+UART = []
 TRACE = []
 EA = []
 
@@ -25,6 +27,8 @@ def run(words, max_steps):
             raise SystemExit("ISS: access outside RAM at %08x" % addr)
 
     def load(addr, f3):
+        if MMIO and addr >= 0x10000000:
+            return steps if addr == 0x10000014 else 0
         if f3 in (0, 4):
             chk(addr, 1)
             v = mem[addr]
@@ -39,6 +43,10 @@ def run(words, max_steps):
         return int.from_bytes(mem[a:a+4], "little")
 
     def store(addr, v, f3):
+        if MMIO and addr >= 0x10000000:
+            if addr == 0x10000004:
+                UART.append(chr(v & 0xFF))
+            return
         if f3 == 0:
             chk(addr, 1)
             mem[addr] = v & 0xFF
@@ -58,6 +66,9 @@ def run(words, max_steps):
             break
         ins = int.from_bytes(mem[pc:pc+4], "little")
         if (ins & 3) != 3:
+            timed_out = False
+            break
+        if MMIO and ins == 0x6F:
             timed_out = False
             break
         op = ins & 0x7F
@@ -187,4 +198,6 @@ if __name__ == "__main__":
         open(sys.argv[4], "w").write("\n".join(TRACE) + "\n")
     if len(sys.argv) > 5:
         open(sys.argv[5], "w").write("\n".join("%08x" % e for e in EA) + "\n")
+    if MMIO:
+        print("".join(UART))
     print("ISS: %s after %d instructions, pc=%08x" % ("TIMEOUT" if to else "halted", steps, pc))
