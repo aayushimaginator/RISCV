@@ -47,14 +47,20 @@ module rv32i_core_tb;
         end
     end
 
-    // Per-instruction trace: pc, instruction, rd (0 = none), written value.
+    reg [31:0] mem_pc, mem_ins, wb_pc, wb_ins;
     always @(posedge clk) begin
-        if (tracing && (resetn === 1'b1) && (dut.u_dec.halt === 1'b0)) begin
-            if ((dut.u_regfile.we === 1'b1) && (dut.u_regfile.waddr != 5'd0))
-                $fwrite(tfd, "%08x %08x %0d %08x\n", imem_addr, imem_rdata,
+        wb_pc  <= mem_pc;
+        wb_ins <= mem_ins;
+        if (dut.stall !== 1'b1) begin
+            mem_pc  <= dut.if_ex_pc;
+            mem_ins <= dut.if_ex_instr;
+        end
+        if (tracing && (resetn === 1'b1) && (dut.mem_wb_valid === 1'b1)) begin
+            if (dut.u_regfile.we === 1'b1)
+                $fwrite(tfd, "%08x %08x %0d %08x\n", wb_pc, wb_ins,
                         dut.u_regfile.waddr, dut.u_regfile.wdata);
             else
-                $fwrite(tfd, "%08x %08x 0 00000000\n", imem_addr, imem_rdata);
+                $fwrite(tfd, "%08x %08x 0 00000000\n", wb_pc, wb_ins);
         end
     end
 
