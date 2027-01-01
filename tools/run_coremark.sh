@@ -3,6 +3,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 CROSS="${CROSS:-riscv64-unknown-elf-}"
 OUT=build/coremark
+TAG=""
+EXTRA=""
+if [ "${MMIO_MUL:-0}" = 1 ]; then
+    OUT=build/coremark_mul
+    TAG=" mmio-mul32"
+    EXTRA="$OUT/mulsi3.o"
+fi
 mkdir -p "$OUT"
 
 for f in core_list_join.c core_main.c core_matrix.c core_state.c core_util.c coremark.h LICENSE.md VERSION; do
@@ -16,12 +23,15 @@ DEFS="-DPERFORMANCE_RUN=1 -DITERATIONS=1 -DCLOCKS_PER_SEC=75000000 -DTOTAL_DATA_
 BASE="-march=rv32i -mabi=ilp32 -ffreestanding -nostdlib -nostartfiles -include stddef.h -include stdint.h"
 
 ${CROSS}gcc -march=rv32i -mabi=ilp32 -c firmware/start16.S -o "$OUT/start16.o"
+if [ -n "$EXTRA" ]; then
+    ${CROSS}gcc -march=rv32i -mabi=ilp32 -c firmware/cm_port/mulsi3_mmio.S -o "$EXTRA"
+fi
 
 build_one() {
     local opt="$1"
-    ${CROSS}gcc $BASE $opt $DEFS -DFLAGS_STR="\"$opt rv32i ilp32 freestanding nostdlib\"" $INC \
-        -T firmware/link16.ld "$OUT/start16.o" $CM $PORT -lgcc \
-        -o "$OUT/coremark$opt.elf" 2>"$OUT/build$opt.err"
+    ${CROSS}gcc $BASE $opt $DEFS -DFLAGS_STR="\"$opt rv32i ilp32 freestanding nostdlib$TAG\"" $INC \
+        -T firmware/link16.ld "$OUT/start16.o" $CM $PORT $EXTRA -lgcc \
+        -o "$OUT/coremark$opt.elf" 2>"$OUT/build$opt.err" || { cat "$OUT/build$opt.err" >&2; exit 1; }
     ${CROSS}size "$OUT/coremark$opt.elf"
 }
 
@@ -42,6 +52,11 @@ else
     exit 1
 fi
 echo "CHOSEN=$CHOSEN dec=$DEC (limit 13312, 3KB stack headroom)"
+
+if [ -n "$EXTRA" ]; then
+    DIS="$(${CROSS}objdump -d "$ELF")"
+    [[ "$(grep -A2 '<__mulsi3>:' <<<"$DIS")" == *"32(a5)"* ]] || { echo "ERROR: MMIO __mulsi3 not linked"; exit 1; }
+fi
 
 ${CROSS}objcopy -O binary "$ELF" "$OUT/coremark.bin"
 python3 firmware/makehex.py "$OUT/coremark.bin" "$OUT/coremark.hex" 16384

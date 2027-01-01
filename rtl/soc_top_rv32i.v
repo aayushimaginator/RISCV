@@ -131,18 +131,18 @@ module soc_top_rv32i #(
     wire io_region  = (dmem_addr[31:28] == 4'h1);
 
     // IO register decode on lower 12 bits
-    wire io_led         = io_region && (dmem_addr[11:0] == 12'h000);
-    wire io_uart_tx     = io_region && (dmem_addr[11:0] == 12'h004);
-    wire io_uart_status = io_region && (dmem_addr[11:0] == 12'h008);
-    wire io_seg_data    = io_region && (dmem_addr[11:0] == 12'h00C);
-    wire io_seg_dp      = io_region && (dmem_addr[11:0] == 12'h010);
-    wire io_cycle       = io_region && (dmem_addr[11:0] == 12'h014);
-    wire io_mul_a       = io_region && (dmem_addr[11:0] == 12'h020);
-    wire io_mul_b       = io_region && (dmem_addr[11:0] == 12'h024);
-    wire io_mul_lo      = io_region && (dmem_addr[11:0] == 12'h028);
-    wire io_mul_hi      = io_region && (dmem_addr[11:0] == 12'h02C);
-    wire io_mul_status  = io_region && (dmem_addr[11:0] == 12'h030);
-    wire io_uart_rx     = io_region && (dmem_addr[11:0] == 12'h034);
+    wire io_led         = io_region && (dmem_addr[11:2] == 10'h000);
+    wire io_uart_tx     = io_region && (dmem_addr[11:2] == 10'h001);
+    wire io_uart_status = io_region && (dmem_addr[11:2] == 10'h002);
+    wire io_seg_data    = io_region && (dmem_addr[11:2] == 10'h003);
+    wire io_seg_dp      = io_region && (dmem_addr[11:2] == 10'h004);
+    wire io_cycle       = io_region && (dmem_addr[11:2] == 10'h005);
+    wire io_mul_a       = io_region && (dmem_addr[11:2] == 10'h008);
+    wire io_mul_b       = io_region && (dmem_addr[11:2] == 10'h009);
+    wire io_mul_lo      = io_region && (dmem_addr[11:2] == 10'h00A);
+    wire io_mul_hi      = io_region && (dmem_addr[11:2] == 10'h00B);
+    wire io_mul_status  = io_region && (dmem_addr[11:2] == 10'h00C);
+    wire io_uart_rx     = io_region && (dmem_addr[11:2] == 10'h00D);
 
     // -------------------------------------------------------------------------
     // RAM write control
@@ -361,8 +361,8 @@ module soc_top_rv32i #(
     mul32 u_mul32 (
         .clk   (clk_sys),
         .rst   (reset_active),
-        .we_a  (io_mul_a && (|dmem_wstrb)),
-        .we_b  (io_mul_b && (|dmem_wstrb)),
+        .we_a  (io_mul_a && (&dmem_wstrb)),
+        .we_b  (io_mul_b && (&dmem_wstrb)),
         .wdata (dmem_wdata),
         .lo    (mul_lo),
         .hi    (mul_hi),

@@ -156,7 +156,8 @@ module rv32i_core #(
     wire take_branch = dec_is_branch && branch_taken && if_ex_valid && !ex_halt && !stall;
     wire take_jal    = dec_is_jal    && if_ex_valid && !ex_halt && !stall;
     wire take_jalr   = dec_is_jalr   && if_ex_valid && !ex_halt && !stall;
-    wire redirect    = take_branch || take_jal || take_jalr;
+    wire take_fencei = (ex_opcode == 7'b0001111) && (ex_funct3 == 3'b001) && if_ex_valid && !ex_halt && !stall;
+    wire redirect    = take_branch || take_jal || take_jalr || take_fencei;
 
     wire [31:0] branch_target = ex_pc + ex_imm;
     wire [31:0] jalr_target   = {alu_result[31:1], 1'b0};
@@ -250,7 +251,7 @@ module rv32i_core #(
                 if_ex_valid <= 1'b0;
             end
             else if (!stall && !halt_active) begin
-                pc <= next_pc;
+                if (!take_fencei) pc <= next_pc;
                 if (redirect) begin
                     // RULE 4: taken branch/jump flushes the fetched instruction
                     if_ex_valid <= 1'b0;

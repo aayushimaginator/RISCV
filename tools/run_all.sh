@@ -13,6 +13,9 @@ for g in $GATES; do
     if bash "tools/$g.sh" > "build/gates/$g.log" 2>&1; then r=PASS; else r=FAIL; fails=$((fails + 1)); fi
     printf '%-18s %-6s %s\n' "$g" "$r" "$(( $(date +%s) - t0 ))"
 done
+t0=$(date +%s)
+if MMIO_MUL=1 bash tools/run_coremark.sh > build/gates/run_coremark_mul.log 2>&1; then r=PASS; else r=FAIL; fails=$((fails + 1)); fi
+printf '%-18s %-6s %s\n' run_coremark_mul "$r" "$(( $(date +%s) - t0 ))"
 if [ "${1:-}" = "--full" ]; then
     t0=$(date +%s)
     if sh tools/run_random.sh 50 1 > build/gates/run_random.log 2>&1; then r=PASS; else r=FAIL; fails=$((fails + 1)); fi
