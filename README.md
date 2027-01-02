@@ -9,7 +9,8 @@ Everything below that says "board" was run on a real Urbana. Everything that say
 | Item | Simulation | Board |
 |---|---|---|
 | PicoRV32 control SoC (Phase 0) | pass | pass (`Hello, RV32I!`, LED sweep) |
-| Own 4-stage core, 75 MHz | pass (units, 200 random programs vs ISS, riscv-tests rv32ui 40/40) | pass (same firmware, about 2.8x faster than the PicoRV32 control) |
+| Own 4-stage core, 75 MHz | pass (units, 200 random programs vs ISS, riscv-tests rv32ui 41/42, `ma_data` fails) | pass (same firmware, about 2.8x faster than the PicoRV32 control) |
+| `fence.i` refetch and register byte access (added after the board was returned) | pass | not synthesised or run on the board |
 | 55-check known-answer self-test | pass | pass |
 | Seven-segment display | pass | pass |
 | Cycle counter + hardware multiplier (12.7x) | pass | pass |
@@ -21,7 +22,7 @@ Everything below that says "board" was run on a real Urbana. Everything that say
 
 ## Architecture
 
-- **Core:** RV32I, 4 stages (IF | EX | MEM | WB). Load-use costs 1 stall cycle, a taken branch or jump costs 1 bubble. Forwarding between stages (load data is registered at the end of MEM and forwarded from the WB register, which keeps the data-RAM read out of the branch path). No multiply instruction (RV32I only).
+- **Core:** RV32I, 4 stages (IF | EX | MEM | WB). Load-use costs 1 stall cycle, a taken branch, jump or `fence.i` costs 1 bubble. Forwarding between stages (load data is registered at the end of MEM and forwarded from the WB register, which keeps the data-RAM read out of the branch path). No multiply instruction (RV32I only).
 - **Clock:** 100 MHz pin, MMCM to 75 MHz. Post-route slack in the table below; an attempt at 100 MHz missed by 0.076 ns and was not pursued.
 - **Memory:** 16 KB LUTRAM, 0x0000 to 0x3FFF, two async read ports (instruction and data). Existing 8 KB images still run unchanged.
 
@@ -96,6 +97,7 @@ An all-LEDs image (`firmware/allleds.c`, 0xFFFF) was also verified on the board;
 - The image fits the 16 KB RAM: 12.9 KB at `-O2`, 10.4 KB at `-Os`. Software multiply and divide come from libgcc.
 - In simulation the CRCs equal what a native host build prints (seedcrc 0xe9f5, list 0xe714, matrix 0x1fd7, state 0x8e3a), so the core executes CoreMark correctly.
 - One iteration takes 918,280 cycles at `-O2` (1,059,708 at `-Os`) in simulation.
+- `MMIO_MUL=1 tools/run_coremark.sh` sends `__mulsi3` to the MMIO multiplier. At `-O2` this halves the cycle count with the same CRCs (918,529 to 458,373; figures move by a few hundred cycles with the compiler build).
 - **This is not a CoreMark score.** EEMBC requires a run of at least 10 seconds, which needs the board, and the board was returned. A 1-iteration run therefore ends with CoreMark's own "ERROR! Must execute for at least 10 secs" and "Errors detected"; the simulation gate checks the CRCs instead. `tools/cm_score.py` refuses to report a number for any run that is too short or has errors.
 
 ## Reproduce
@@ -135,6 +137,7 @@ Hardware notes: one micro-USB cable into `PROG UART USB PWR` powers, programs an
 
 - 100 MHz (the 4-stage core misses by 0.076 ns).
 - M extension (multiplies go through the MMIO accelerator, not an instruction).
+- Misaligned loads, stores and jumps do not trap (`ma_data` fails).
 - A valid CoreMark run on the board.
 - Block-RAM memory (LUTRAM is at 43% of its budget at 16 KB, so 32 KB is the practical ceiling).
 

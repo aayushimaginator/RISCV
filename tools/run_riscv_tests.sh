@@ -7,10 +7,10 @@ mkdir -p $d
 iverilog -g2001 -o $d/core_tb.vvp tb/rv32i_core_tb.v rtl/rv32i_core.v rtl/rv32i_decoder.v \
   rtl/rv32i_immgen.v rtl/rv32i_regfile.v rtl/rv32i_alu.v rtl/rv32i_branch_cmp.v rtl/rv32i_lsu.v || exit 1
 pass=0; fail=0; skip=0; tc=0; ti=0
-for n in simple add addi and andi auipc beq bge bgeu blt bltu bne jal jalr lb lbu lh lhu lui lw or ori sb sh sw sll slli slt slti sltiu sltu sra srai srl srli sub xor xori ld_st st_ld; do
+for n in simple add addi and andi auipc beq bge bgeu blt bltu bne jal jalr lb lbu lh lhu lui lw or ori sb sh sw sll slli slt slti sltiu sltu sra srai srl srli sub xor xori ld_st st_ld fence_i; do
   s=$T/isa/rv64ui/$n.S
   [ -f $s ] || { echo "SKIP  $n (not in this riscv-tests version)"; skip=$((skip+1)); continue; }
-  if ! ${CROSS}gcc -march=rv32i -mabi=ilp32 -nostdlib -nostartfiles -I tests/rvtest_env -I $T/isa/macros/scalar \
+  if ! ${CROSS}gcc -march=rv32i_zifencei -mabi=ilp32 -nostdlib -nostartfiles -I tests/rvtest_env -I $T/isa/macros/scalar \
        -T firmware/link.ld $s -o $d/$n.elf 2> $d/$n.err; then
     echo "BUILD-FAIL $n"; head -3 $d/$n.err; fail=$((fail+1)); continue; fi
   ${CROSS}objcopy -O binary $d/$n.elf $d/$n.bin
