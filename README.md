@@ -10,7 +10,7 @@ Everything below that says "board" was run on a real Urbana. Everything that say
 |---|---|---|
 | PicoRV32 control SoC (Phase 0) | pass | pass (`Hello, RV32I!`, LED sweep) |
 | Own 4-stage core, 75 MHz | pass (units, 200 random programs vs ISS, riscv-tests rv32ui 41/42, `ma_data` fails) | pass (same firmware, about 2.8x faster than the PicoRV32 control) |
-| `fence.i` refetch and register byte access (added after the board was returned) | pass | not synthesised or run on the board |
+| `fence.i` refetch and register byte access (added after the board was returned) | pass | timing met at 75 MHz (WNS +1.621 ns), not run on the board |
 | 55-check known-answer self-test | pass | pass |
 | Seven-segment display | pass | pass |
 | Cycle counter + hardware multiplier (12.7x) | pass | pass |
